@@ -1,0 +1,8 @@
+name = "Delivery Picker"
+uid = "delivery-picker-extension-2026"
+type = "theme"
+handle = "delivery-picker"
+description = "Add delivery date and time selection to your store"
+
+[extension]
+type = "theme"

@@ -1,0 +1,1607 @@
+{% comment %}
+  Theme App Extension: Delivery Picker - Product Page Block
+  Renders inline on the product page (no JS injection needed)
+{% endcomment %}
+
+{% if shop.metafields.delivery_app.settings %}
+  <script type="application/json" id="delivery-app-settings-json">
+    {{ shop.metafields.delivery_app.settings.value | json }}
+  </script>
+{% endif %}
+
+{% if shop.metafields.delivery_app.widget_display %}
+  <script type="application/json" id="delivery-app-widget-display-json-pdp">
+    {{ shop.metafields.delivery_app.widget_display.value | json }}
+  </script>
+{% endif %}
+
+{% if shop.metafields.delivery_app.widget_display %}
+  <script type="application/json" id="delivery-app-widget-display-json">
+    {{ shop.metafields.delivery_app.widget_display.value | json }}
+  </script>
+{% endif %}
+
+{% if shop.metafields.delivery_app.fulfillment %}
+  <script type="application/json" id="delivery-app-fulfillment-json">
+    {{ shop.metafields.delivery_app.fulfillment.value | json }}
+  </script>
+{% endif %}
+
+{% assign label = block.settings.label_text %}
+{% assign accent = block.settings.accent_color | default: '#008060' %}
+{% if shop.metafields.delivery_app.settings %}
+  {% assign meta_settings = shop.metafields.delivery_app.settings.value %}
+  {% if meta_settings.labelText and meta_settings.labelText != blank %}
+    {% assign label = meta_settings.labelText %}
+  {% endif %}
+  {% if meta_settings.accentColor and meta_settings.accentColor != blank %}
+    {% assign accent = meta_settings.accentColor %}
+  {% endif %}
+{% endif %}
+
+<div class="delivery-pdp-picker" {{ block.shopify_attributes }}>
+  <p class="delivery-pdp-picker__title" style="display: none;">{{ label }}</p>
+  <div class="delivery-pdp-picker__badge">
+    <svg class="delivery-pdp-picker__badge-icon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16v-2"/>
+      <polyline points="3.29 7 12 12 20.71 7"/>
+      <line x1="12" y1="22" x2="12" y2="12"/>
+    </svg>
+    <span class="delivery-pdp-picker__badge-text">Shipping</span>
+  </div>
+
+  <div class="delivery-pdp-picker__method-toggle" style="display: none;"></div>
+  <div class="delivery-pdp-picker__pickup-details" style="display: none;"></div>
+  <div class="delivery-pdp-picker__single-card" style="display: none;">
+    <div class="delivery-pdp-picker__single-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="14" rx="2"/>
+        <path d="M3 7h18"/>
+        <path d="M7 18h10"/>
+      </svg>
+    </div>
+    <div class="delivery-pdp-picker__single-label">Shipping</div>
+  </div>
+  <div class="delivery-pdp-picker__restriction" style="display: none;">
+    <div class="delivery-pdp-picker__restriction-title">
+      Enter your <span data-restriction-label>postal code</span> and tap check for local delivery
+    </div>
+    <div class="delivery-pdp-picker__restriction-row">
+      <input class="delivery-pdp-picker__restriction-input" type="text" placeholder="" />
+      <div class="delivery-pdp-picker__restriction-type" data-restriction-type>Postal code</div>
+    </div>
+    <button type="button" class="delivery-pdp-picker__restriction-btn">Check</button>
+    <div class="delivery-pdp-picker__restriction-message" aria-live="polite"></div>
+  </div>
+
+  <div class="delivery-pdp-picker__form">
+    <div class="delivery-pdp-picker__group">
+      <label class="delivery-pdp-picker__label" for="delivery-date-input-pdp">Shipping date</label>
+      <div class="delivery-pdp-picker__input-wrapper">
+        <svg class="delivery-pdp-picker__input-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <input class="delivery-pdp-picker__input" type="date" id="delivery-date-input-pdp" name="delivery-date" autocomplete="off" />
+      </div>
+    </div>
+    <div class="delivery-pdp-picker__group">
+      <label class="delivery-pdp-picker__label" for="delivery-time-input-pdp">Shipping time</label>
+      <div class="delivery-pdp-picker__input-wrapper">
+        <svg class="delivery-pdp-picker__input-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <input class="delivery-pdp-picker__input" type="time" id="delivery-time-input-pdp" name="delivery-time" autocomplete="off" />
+      </div>
+    </div>
+    <div class="delivery-pdp-picker__message" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEBUG = true;
+
+  function safeJsonParse(text, fallback) {
+    try { return JSON.parse(text); } catch (_) { return fallback; }
+  }
+
+  function getSettings() {
+    var el = document.getElementById("delivery-app-settings-json");
+    if (!el) return {};
+    return safeJsonParse(el.textContent || el.innerText || "{}", {});
+  }
+
+  function formatDateStr(date) {
+    var y = date.getFullYear();
+    var m = String(date.getMonth() + 1).padStart(2, "0");
+    var d = String(date.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
+
+  function getWidgetDisplaySettings() {
+    var el = document.getElementById("delivery-app-widget-display-json-pdp") ||
+             document.getElementById("delivery-app-widget-display-json");
+    if (!el) return null;
+    return safeJsonParse(el.textContent || el.innerText || "{}", null);
+  }
+
+  function getFulfillmentSettings() {
+    var el = document.getElementById("delivery-app-fulfillment-json");
+    if (!el) return null;
+    return safeJsonParse(el.textContent || el.innerText || "{}", null);
+  }
+
+  function renderMethodIcon(iconKey, fallbackKey, iconUrl, iconSvg) {
+    if (iconSvg && typeof iconSvg === "string" && iconSvg.trim()) {
+      return iconSvg;
+    }
+    if (iconUrl && typeof iconUrl === "string" && iconUrl.trim()) {
+      return '<img src="' + iconUrl + '" alt="" style="width:28px;height:28px;object-fit:contain;" />';
+    }
+    var icons = {
+      pickup:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M3 7h6l3-3h9v7h-4l-2 2H7l-4-4Z"/>' +
+          '<path d="M7 7v10h10"/>' +
+          '<path d="M5 17h6"/>' +
+        '</svg>',
+      truck:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M10 17h4v-5H10v5Z"/>' +
+          '<path d="M2 7h11l2 3h7v7h-3"/>' +
+          '<circle cx="7" cy="17" r="2"/>' +
+          '<circle cx="17" cy="17" r="2"/>' +
+        '</svg>',
+      box:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+          '<rect x="3" y="4" width="18" height="14" rx="2"/>' +
+          '<path d="M3 7h18"/>' +
+          '<path d="M7 18h10"/>' +
+        '</svg>',
+      pin:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M12 22s7-5.5 7-12a7 7 0 0 0-14 0c0 6.5 7 12 7 12Z"/>' +
+          '<circle cx="12" cy="10" r="3"/>' +
+        '</svg>',
+      clock:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="12" cy="12" r="9"/>' +
+          '<path d="M12 7v5l3 2"/>' +
+        '</svg>',
+    };
+    return icons[iconKey] || icons[fallbackKey] || icons.box;
+  }
+
+  function init() {
+    var dateInput = document.getElementById("delivery-date-input-pdp");
+    var timeInput = document.getElementById("delivery-time-input-pdp");
+    var message = document.querySelector(".delivery-pdp-picker__message");
+    var pickerWrapper = document.querySelector(".delivery-pdp-picker");
+    var titleEl = document.querySelector(".delivery-pdp-picker__title");
+    var badgeEl = document.querySelector(".delivery-pdp-picker__badge");
+    var dateLabel = document.querySelector('label[for="delivery-date-input-pdp"]');
+    var timeLabel = document.querySelector('label[for="delivery-time-input-pdp"]');
+    var methodToggle = document.querySelector(".delivery-pdp-picker__method-toggle");
+    var pickupDetails = document.querySelector(".delivery-pdp-picker__pickup-details");
+    var singleCard = document.querySelector(".delivery-pdp-picker__single-card");
+    var groupDate = dateInput && dateInput.closest(".delivery-pdp-picker__group");
+    var groupTime = timeInput && timeInput.closest(".delivery-pdp-picker__group");
+    var restrictionBlock = document.querySelector(".delivery-pdp-picker__restriction");
+    var restrictionInput = restrictionBlock && restrictionBlock.querySelector(".delivery-pdp-picker__restriction-input");
+    var restrictionBtn = restrictionBlock && restrictionBlock.querySelector(".delivery-pdp-picker__restriction-btn");
+    var restrictionMsg = restrictionBlock && restrictionBlock.querySelector(".delivery-pdp-picker__restriction-message");
+    var restrictionTypeEl = restrictionBlock && restrictionBlock.querySelector("[data-restriction-type]");
+    var restrictionLabelEl = restrictionBlock && restrictionBlock.querySelector("[data-restriction-label]");
+    if (!dateInput || !timeInput || !message) return;
+
+    var fulfillmentSettings = getFulfillmentSettings() || {};
+    var pickupSettings = fulfillmentSettings.pickup || {};
+    var localDeliverySettings = fulfillmentSettings.delivery || {};
+    var standardShippingSettings = fulfillmentSettings.standardShipping || {};
+    var pickupEnabled = !!pickupSettings.enabled;
+    var localDeliveryEnabled = !!localDeliverySettings.enabled;
+    var shippingEnabled = standardShippingSettings.enabled !== false;
+    var currentMethod = shippingEnabled ? "shipping" : localDeliveryEnabled ? "local_delivery" : pickupEnabled ? "pickup" : "shipping";
+    var localCheckPassed = false;
+    if (!pickupEnabled && !localDeliveryEnabled && pickerWrapper) {
+      pickerWrapper.classList.add("delivery-pdp-picker--single");
+    }
+    if (pickerWrapper && widgetStyle.background) {
+      pickerWrapper.style.background = widgetStyle.background;
+    }
+    if ((!pickupEnabled && !localDeliveryEnabled && titleEl) || (localDeliveryEnabled && titleEl)) {
+      titleEl.style.display = "block";
+    }
+    if (!pickupEnabled && !localDeliveryEnabled && singleCard) {
+      singleCard.style.display = "grid";
+    }
+
+    // Check if product page widget is disabled
+    var widgetDisplay = getWidgetDisplaySettings();
+    if (widgetDisplay && widgetDisplay.positions && widgetDisplay.positions.productPage) {
+      if (widgetDisplay.positions.productPage.enabled === false) {
+        if (pickerWrapper) pickerWrapper.style.display = "none";
+        if (DEBUG) console.debug("[DeliveryPicker] PDP widget disabled via widget display settings");
+        return;
+      }
+    }
+
+    // Apply appearance settings (heading visibility, method header)
+    var appearance = (widgetDisplay && widgetDisplay.appearance) || {};
+    var methodDisplay = appearance.methodDisplay || {};
+    var methodOptions = methodDisplay.methodOptions || {};
+    var methodStyle = methodDisplay.style || {};
+    var widgetStyle = methodStyle.widget || {};
+    
+    if (DEBUG) {
+      console.debug("[DeliveryPicker] PDP appearance settings:", JSON.stringify(appearance));
+      console.debug("[DeliveryPicker] PDP methodDisplay:", JSON.stringify(methodDisplay));
+    }
+    
+    if (methodDisplay.showHeadingTitle === false && titleEl && pickupEnabled) {
+      titleEl.style.display = "none";
+      if (DEBUG) console.debug("[DeliveryPicker] PDP title hidden");
+    }
+    if (titleEl && methodStyle.title) {
+      if (methodStyle.title.color) titleEl.style.color = methodStyle.title.color;
+      if (methodStyle.title.fontSize) titleEl.style.fontSize = methodStyle.title.fontSize;
+      if (methodStyle.title.fontWeight) titleEl.style.fontWeight = methodStyle.title.fontWeight;
+    }
+    if (methodDisplay.showMethodHeader === false && badgeEl && pickupEnabled) {
+      badgeEl.style.display = "none";
+      if (DEBUG) console.debug("[DeliveryPicker] PDP badge hidden");
+    }
+
+    var shippingLabel = methodOptions.shipping && methodOptions.shipping.label ? methodOptions.shipping.label : "Shipping";
+    var shippingIcon = methodOptions.shipping && methodOptions.shipping.icon ? methodOptions.shipping.icon : "box";
+    if (badgeEl) {
+      var badgeText = badgeEl.querySelector(".delivery-pdp-picker__badge-text");
+      if (badgeText) badgeText.textContent = shippingLabel;
+    }
+    if (singleCard) {
+      var singleIcon = singleCard.querySelector(".delivery-pdp-picker__single-icon");
+      var singleLabel = singleCard.querySelector(".delivery-pdp-picker__single-label");
+      if (singleIcon) {
+        singleIcon.style.color = (methodStyle.icon && methodStyle.icon.color) || "#111827";
+        singleIcon.innerHTML = renderMethodIcon(
+          shippingIcon,
+          "box",
+          methodOptions.shipping && methodOptions.shipping.iconUrl,
+          methodOptions.shipping && methodOptions.shipping.iconSvg
+        );
+      }
+      if (singleLabel) singleLabel.textContent = shippingLabel;
+    }
+
+    var timeInputWrap = timeInput.parentElement;
+    var pickupSlotSelect = null;
+    if (pickupEnabled || localDeliveryEnabled || shippingEnabled) {
+      if (methodToggle) {
+        methodToggle.style.display = "grid";
+        if ((pickupEnabled && localDeliveryEnabled) || (shippingEnabled && (pickupEnabled || localDeliveryEnabled))) {
+          methodToggle.classList.add("delivery-pdp-picker__method-toggle--triple");
+        }
+        var cards = [];
+        if (pickupEnabled) {
+          var pickupLabel = methodOptions.pickup && methodOptions.pickup.label ? methodOptions.pickup.label : "Store pickup";
+          var pickupIcon = methodOptions.pickup && methodOptions.pickup.icon ? methodOptions.pickup.icon : "pickup";
+          cards.push(
+            '<label class="delivery-pdp-picker__method-card" data-method="pickup" style="background:' + ((methodStyle.card && methodStyle.card.background) || "#f8fafc") + ';border-color:' + ((methodStyle.card && methodStyle.card.borderColor) || "#d1d5db") + ';border-radius:' + ((methodStyle.card && methodStyle.card.borderRadius) || "12px") + ';">' +
+              '<input type="radio" name="delivery-method-pdp" value="pickup" />' +
+              '<div class="delivery-pdp-picker__method-icon" style="color:' + ((methodStyle.icon && methodStyle.icon.color) || "#111827") + ';">' +
+                renderMethodIcon(pickupIcon, "pickup", methodOptions.pickup && methodOptions.pickup.iconUrl, methodOptions.pickup && methodOptions.pickup.iconSvg) +
+              '</div>' +
+              '<div class="delivery-pdp-picker__method-label" style="color:' + ((methodStyle.card && methodStyle.card.textColor) || "#111827") + ';font-size:' + ((methodStyle.card && methodStyle.card.fontSize) || "14px") + ';font-weight:' + ((methodStyle.card && methodStyle.card.fontWeight) || "600") + ';">' + pickupLabel + '</div>' +
+            '</label>'
+          );
+        }
+        if (localDeliveryEnabled) {
+          var localLabel = methodOptions.local_delivery && methodOptions.local_delivery.label ? methodOptions.local_delivery.label : "Local delivery";
+          var localIcon = methodOptions.local_delivery && methodOptions.local_delivery.icon ? methodOptions.local_delivery.icon : "truck";
+          cards.push(
+            '<label class="delivery-pdp-picker__method-card" data-method="local_delivery" style="background:' + ((methodStyle.card && methodStyle.card.background) || "#f8fafc") + ';border-color:' + ((methodStyle.card && methodStyle.card.borderColor) || "#d1d5db") + ';border-radius:' + ((methodStyle.card && methodStyle.card.borderRadius) || "12px") + ';">' +
+              '<input type="radio" name="delivery-method-pdp" value="local_delivery" />' +
+              '<div class="delivery-pdp-picker__method-icon" style="color:' + ((methodStyle.icon && methodStyle.icon.color) || "#111827") + ';">' +
+                renderMethodIcon(localIcon, "truck", methodOptions.local_delivery && methodOptions.local_delivery.iconUrl, methodOptions.local_delivery && methodOptions.local_delivery.iconSvg) +
+              '</div>' +
+              '<div class="delivery-pdp-picker__method-label" style="color:' + ((methodStyle.card && methodStyle.card.textColor) || "#111827") + ';font-size:' + ((methodStyle.card && methodStyle.card.fontSize) || "14px") + ';font-weight:' + ((methodStyle.card && methodStyle.card.fontWeight) || "600") + ';">' + localLabel + '</div>' +
+            '</label>'
+          );
+        }
+        if (shippingEnabled) {
+          var shipLabel = methodOptions.shipping && methodOptions.shipping.label ? methodOptions.shipping.label : "Shipping";
+          var shipIcon = methodOptions.shipping && methodOptions.shipping.icon ? methodOptions.shipping.icon : "box";
+          cards.push(
+            '<label class="delivery-pdp-picker__method-card" data-method="shipping" style="background:' + ((methodStyle.card && methodStyle.card.background) || "#f8fafc") + ';border-color:' + ((methodStyle.card && methodStyle.card.borderColor) || "#d1d5db") + ';border-radius:' + ((methodStyle.card && methodStyle.card.borderRadius) || "12px") + ';">' +
+              '<input type="radio" name="delivery-method-pdp" value="shipping" />' +
+              '<div class="delivery-pdp-picker__method-icon" style="color:' + ((methodStyle.icon && methodStyle.icon.color) || "#111827") + ';">' +
+                renderMethodIcon(shipIcon, "box", methodOptions.shipping && methodOptions.shipping.iconUrl, methodOptions.shipping && methodOptions.shipping.iconSvg) +
+              '</div>' +
+              '<div class="delivery-pdp-picker__method-label" style="color:' + ((methodStyle.card && methodStyle.card.textColor) || "#111827") + ';font-size:' + ((methodStyle.card && methodStyle.card.fontSize) || "14px") + ';font-weight:' + ((methodStyle.card && methodStyle.card.fontWeight) || "600") + ';">' + shipLabel + '</div>' +
+            '</label>'
+          );
+        }
+        if (!cards.length && shippingEnabled) {
+          var shipLabelFallback = (methodOptions.shipping && methodOptions.shipping.label) ? methodOptions.shipping.label : "Shipping";
+          var shipIconFallback = (methodOptions.shipping && methodOptions.shipping.icon) ? methodOptions.shipping.icon : "box";
+          cards.push(
+            '<label class="delivery-pdp-picker__method-card" data-method="shipping" style="background:' + ((methodStyle.card && methodStyle.card.background) || "#f8fafc") + ';border-color:' + ((methodStyle.card && methodStyle.card.borderColor) || "#d1d5db") + ';border-radius:' + ((methodStyle.card && methodStyle.card.borderRadius) || "12px") + ';">' +
+              '<input type="radio" name="delivery-method-pdp" value="shipping" />' +
+              '<div class="delivery-pdp-picker__method-icon" style="color:' + ((methodStyle.icon && methodStyle.icon.color) || "#111827") + ';">' +
+                renderMethodIcon(shipIconFallback, "box", methodOptions.shipping && methodOptions.shipping.iconUrl, methodOptions.shipping && methodOptions.shipping.iconSvg) +
+              '</div>' +
+              '<div class="delivery-pdp-picker__method-label" style="color:' + ((methodStyle.card && methodStyle.card.textColor) || "#111827") + ';font-size:' + ((methodStyle.card && methodStyle.card.fontSize) || "14px") + ';font-weight:' + ((methodStyle.card && methodStyle.card.fontWeight) || "600") + ';">' + shipLabelFallback + '</div>' +
+            '</label>'
+          );
+        }
+        methodToggle.innerHTML = cards.join("");
+      }
+
+      if (pickupDetails) {
+        pickupDetails.style.display = "block";
+        var pickupLocations = pickupSettings.locations && pickupSettings.locations.length
+          ? pickupSettings.locations.filter(function (l) { return l.enabled !== false; })
+          : [{ name: pickupSettings.locationName || "Pickup location", address: pickupSettings.address || "Address not set" }];
+        var selectedPickupIndex = 0;
+        var pickupInstructions = pickupSettings.instructions || "";
+        pickupDetails.innerHTML =
+          '<div class="delivery-pdp-picker__pickup-helper">Choose the nearest location for your pickup</div>' +
+          '<div class="delivery-pdp-picker__pickup-list">' +
+            pickupLocations
+              .map(function (loc, idx) {
+                return (
+                  '<button type="button" class="delivery-pdp-picker__pickup-card' + (idx === 0 ? " is-selected" : "") + '" data-pickup-index="' + idx + '">' +
+                    '<div class="delivery-pdp-picker__pickup-check">✓</div>' +
+                    '<div class="delivery-pdp-picker__pickup-text">' +
+                      '<div class="delivery-pdp-picker__pickup-title">' + (loc.name || "Pickup location") + '</div>' +
+                      '<div class="delivery-pdp-picker__pickup-address">' + (loc.address || "Address not set") + '</div>' +
+                    '</div>' +
+                  '</button>'
+                );
+              })
+              .join("") +
+          '</div>' +
+          (pickupInstructions ? '<div class="delivery-pdp-picker__pickup-instructions">' + pickupInstructions + '</div>' : "");
+
+        pickupDetails.addEventListener("click", function (e) {
+          var target = e.target;
+          var card = target && target.closest ? target.closest(".delivery-pdp-picker__pickup-card") : null;
+          if (!card) return;
+          var idx = parseInt(card.getAttribute("data-pickup-index"), 10);
+          if (isNaN(idx)) return;
+          selectedPickupIndex = idx;
+          pickupDetails.querySelectorAll(".delivery-pdp-picker__pickup-card").forEach(function (el) {
+            el.classList.toggle("is-selected", el === card);
+          });
+        });
+      }
+
+      if (timeInputWrap) {
+        pickupSlotSelect = document.createElement("select");
+        pickupSlotSelect.className = "delivery-pdp-picker__input delivery-pdp-picker__input--select";
+        pickupSlotSelect.setAttribute("aria-label", "Pickup time slot");
+        pickupSlotSelect.style.display = "none";
+        timeInputWrap.appendChild(pickupSlotSelect);
+      }
+    }
+
+    // If a custom selector is configured, reposition this block after it
+    // (so merchants can place the block anywhere in the editor, but still override placement via settings)
+    function insertAfter(referenceEl, newEl) {
+      var parent = referenceEl && referenceEl.parentNode;
+      if (!parent) return false;
+      if (referenceEl.nextSibling) parent.insertBefore(newEl, referenceEl.nextSibling);
+      else parent.appendChild(newEl);
+      return true;
+    }
+
+    try {
+      var productCfg =
+        widgetDisplay && widgetDisplay.positions && widgetDisplay.positions.productPage
+          ? widgetDisplay.positions.productPage
+          : null;
+      var customSelector = productCfg && productCfg.customSelector ? String(productCfg.customSelector).trim() : "";
+      if (customSelector && pickerWrapper) {
+        var anchor = document.querySelector(customSelector);
+        if (anchor) {
+          // Avoid no-op move if already directly after anchor
+          var next = anchor.nextElementSibling;
+          if (next !== pickerWrapper) {
+            insertAfter(anchor, pickerWrapper);
+          }
+          if (DEBUG) console.debug("[DeliveryPicker] PDP moved after custom selector:", customSelector);
+        } else if (DEBUG) {
+          console.warn("[DeliveryPicker] PDP custom selector not found:", customSelector);
+        }
+      }
+    } catch (e) {
+      if (DEBUG) console.warn("[DeliveryPicker] PDP reposition failed", e);
+    }
+
+    // Date requirement: block Add to Cart AND Buy Now if no date/time selected
+    var dateReq = (widgetDisplay && widgetDisplay.dateRequirement) || {};
+    if (dateReq.requireOnProduct || dateReq.blockCheckout) {
+      var validationMsg = dateReq.validationMessage || "Please select a delivery date before proceeding";
+      function shouldBlockCheckout() {
+        return !dateInput.value || !timeInput.value;
+      }
+
+      function findPdpCheckoutButtons() {
+        var selectors = [
+          'button[name="checkout"]',
+          'button[type="submit"][name="checkout"]',
+          '.shopify-payment-button button',
+          '.shopify-payment-button__button',
+          '[data-shopify="payment-button"] button',
+          'button[data-testid="Checkout-button"]',
+          '.dynamic-checkout__button',
+          'shopify-payment-button button',
+          'button[type="submit"][class*="checkout"]',
+        ];
+        var buttons = [];
+        selectors.forEach(function (sel) {
+          document.querySelectorAll(sel).forEach(function (btn) {
+            if (buttons.indexOf(btn) === -1) buttons.push(btn);
+          });
+        });
+        return buttons;
+      }
+
+      function updatePdpCheckoutBlocker() {
+        var shouldBlock = shouldBlockCheckout();
+        var buttons = findPdpCheckoutButtons();
+        buttons.forEach(function (btn) {
+          btn.disabled = shouldBlock;
+          btn.style.opacity = shouldBlock ? "0.5" : "";
+          btn.style.pointerEvents = shouldBlock ? "none" : "";
+          btn.title = shouldBlock ? validationMsg : "";
+          if (shouldBlock) btn.setAttribute("aria-disabled", "true");
+          else btn.removeAttribute("aria-disabled");
+        });
+      }
+
+      // Block all product forms (Add to Cart)
+      var addToCartForms = document.querySelectorAll('form[action*="/cart/add"]');
+      addToCartForms.forEach(function(form) {
+        form.addEventListener("submit", function(e) {
+          if (shouldBlockCheckout()) {
+            e.preventDefault();
+            e.stopPropagation();
+            message.textContent = validationMsg;
+            message.className = "delivery-pdp-picker__message error";
+            dateInput.focus();
+            return false;
+          }
+        });
+      });
+
+      // Global submit guard for dynamic/variant forms
+      document.addEventListener("submit", function(e) {
+        var form = e.target;
+        if (!form || !form.querySelector) return;
+        var hasVariant = !!form.querySelector('input[name="id"]');
+        if (!hasVariant) return;
+        if (shouldBlockCheckout()) {
+          e.preventDefault();
+          e.stopPropagation();
+          message.textContent = validationMsg;
+          message.className = "delivery-pdp-picker__message error";
+          dateInput.focus();
+          return false;
+        }
+      }, true);
+
+      // Block Buy Now / dynamic checkout buttons
+      var BUY_NOW_SELECTORS = [
+        '.shopify-payment-button button',
+        '.shopify-payment-button__button',
+        '[data-shopify="payment-button"] button',
+        'button[data-testid="Checkout-button"]',
+        '.dynamic-checkout__button',
+        'cart-drawer shopify-buy-button',
+        'shopify-payment-button button',
+      ];
+
+      function blockBuyNow() {
+        BUY_NOW_SELECTORS.forEach(function(sel) {
+          document.querySelectorAll(sel).forEach(function(btn) {
+            if (btn.dataset.deliveryPickerHandled) return;
+            btn.dataset.deliveryPickerHandled = "true";
+
+            btn.addEventListener("click", function(e) {
+              if (shouldBlockCheckout()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                message.textContent = validationMsg;
+                message.className = "delivery-pdp-picker__message error";
+                dateInput.focus();
+                return false;
+              }
+            }, true); // capture phase to fire before Shopify's handler
+          });
+        });
+      }
+
+      // Run immediately and observe for dynamically loaded Buy Now buttons
+      blockBuyNow();
+      var buyNowObserver = new MutationObserver(blockBuyNow);
+      buyNowObserver.observe(document.body, { childList: true, subtree: true });
+
+      // Block direct checkout links on PDP
+      document.addEventListener("click", function(e) {
+        var link = e.target && e.target.closest ? e.target.closest('a[href*="/checkout"]') : null;
+        if (link && shouldBlockCheckout()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          message.textContent = validationMsg;
+          message.className = "delivery-pdp-picker__message error";
+          dateInput.focus();
+          return false;
+        }
+      }, true);
+
+      // Hard guard: intercept /cart/add AJAX when missing date/time
+      var originalFetch = window.fetch;
+      window.fetch = function () {
+        try {
+          var url = arguments[0];
+          var reqUrl = typeof url === "string" ? url : (url && url.url) || "";
+          if (reqUrl.indexOf("/cart/add") !== -1 && shouldBlockCheckout()) {
+            message.textContent = validationMsg;
+            message.className = "delivery-pdp-picker__message error";
+            dateInput.focus();
+            return Promise.reject(new Error("Delivery date/time required"));
+          }
+        } catch (_) {}
+        return originalFetch.apply(this, arguments);
+      };
+
+      var originalXhrOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this._deliveryPickerUrl = url;
+        return originalXhrOpen.apply(this, arguments);
+      };
+      var originalXhrSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function () {
+        try {
+          if (this._deliveryPickerUrl && this._deliveryPickerUrl.indexOf("/cart/add") !== -1 && shouldBlockCheckout()) {
+            message.textContent = validationMsg;
+            message.className = "delivery-pdp-picker__message error";
+            dateInput.focus();
+            return;
+          }
+        } catch (_) {}
+        return originalXhrSend.apply(this, arguments);
+      };
+
+      // Initial disable + update on changes
+      updatePdpCheckoutBlocker();
+      dateInput.addEventListener("change", updatePdpCheckoutBlocker);
+      timeInput.addEventListener("change", updatePdpCheckoutBlocker);
+      document.addEventListener("change", function () {
+        updatePdpCheckoutBlocker();
+      });
+
+      var pdpBlockerObserver = new MutationObserver(updatePdpCheckoutBlocker);
+      pdpBlockerObserver.observe(document.body, { childList: true, subtree: true });
+
+      // Clear error when date is selected
+      dateInput.addEventListener("change", function() {
+        if (dateInput.value) {
+          message.textContent = "";
+          message.className = "delivery-pdp-picker__message";
+        }
+      });
+    }
+
+    var settings = getSettings();
+    var workingDays = settings.workingDays || {
+      monday: true, tuesday: true, wednesday: true,
+      thursday: true, friday: true, saturday: false, sunday: false,
+    };
+    var blackoutDates = settings.blackoutDates || [];
+    var cutoffHour = typeof settings.cutoffHour === "number" ? settings.cutoffHour : 15;
+    var leadTime = typeof settings.leadTime === "number" ? settings.leadTime : 1;
+    var shippingLeadDays = typeof standardShippingSettings.estimatedDaysMin === "number"
+      ? standardShippingSettings.estimatedDaysMin
+      : parseInt(standardShippingSettings.estimatedDaysMin || leadTime, 10);
+    if (isNaN(shippingLeadDays)) shippingLeadDays = leadTime;
+    var pickupLeadHours = typeof pickupSettings.leadTimeHours === "number"
+      ? pickupSettings.leadTimeHours
+      : parseFloat(pickupSettings.leadTimeHours || 2);
+    if (isNaN(pickupLeadHours)) pickupLeadHours = 2;
+    var localLeadDays = typeof localDeliverySettings.leadTimeDays === "number"
+      ? localDeliverySettings.leadTimeDays
+      : parseInt(localDeliverySettings.leadTimeDays || leadTime, 10);
+    if (isNaN(localLeadDays)) localLeadDays = leadTime;
+
+    var today = new Date();
+    var minDate = new Date(today);
+    minDate.setDate(minDate.getDate() + leadTime);
+    dateInput.min = formatDateStr(minDate);
+
+    var dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+    function isWorkingDay(date) {
+      return !!workingDays[dayNames[date.getDay()]];
+    }
+
+    function isBlackout(dateStr) {
+      return blackoutDates.indexOf(dateStr) !== -1;
+    }
+
+    function renderPickupSlots() {
+      if (!pickupSlotSelect) return;
+      var selectedLocation = pickupLocations && pickupLocations[selectedPickupIndex] ? pickupLocations[selectedPickupIndex] : null;
+      var locationHours = selectedLocation && selectedLocation.hours ? selectedLocation.hours : pickupSettings.hours;
+      pickupSlotSelect.innerHTML = "";
+      var selectedDate = dateInput.value ? new Date(dateInput.value + "T00:00:00") : null;
+      if (!selectedDate || isNaN(selectedDate.getTime())) {
+        var opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Select a pickup date first";
+        opt.disabled = true;
+        opt.selected = true;
+        pickupSlotSelect.appendChild(opt);
+        return;
+      }
+      var dayKey = getPickupDayKey(selectedDate);
+      var hours = (locationHours && locationHours[dayKey]) || null;
+      if (!hours || hours.enabled === false) {
+        var optClosed = document.createElement("option");
+        optClosed.value = "";
+        optClosed.textContent = "No pickup slots available";
+        optClosed.disabled = true;
+        optClosed.selected = true;
+        pickupSlotSelect.appendChild(optClosed);
+        return;
+      }
+      var slots = buildPickupSlots(hours.open || "09:00", hours.close || "17:00", 30);
+      if (!slots.length) {
+        var optEmpty = document.createElement("option");
+        optEmpty.value = "";
+        optEmpty.textContent = "No pickup slots available";
+        optEmpty.disabled = true;
+        optEmpty.selected = true;
+        pickupSlotSelect.appendChild(optEmpty);
+        return;
+      }
+      var optDefault = document.createElement("option");
+      optDefault.value = "";
+      optDefault.textContent = "Select a pickup time";
+      optDefault.disabled = true;
+      optDefault.selected = true;
+      pickupSlotSelect.appendChild(optDefault);
+      for (var i = 0; i < slots.length; i++) {
+        var optSlot = document.createElement("option");
+        optSlot.value = slots[i];
+        optSlot.textContent = slots[i];
+        pickupSlotSelect.appendChild(optSlot);
+      }
+    }
+
+    function updateMethodUI() {
+      if (!pickupEnabled && !localDeliveryEnabled && !shippingEnabled) return;
+      if (methodToggle) {
+        var pickupRadio = methodToggle.querySelector('input[value="pickup"]');
+        var localRadio = methodToggle.querySelector('input[value="local_delivery"]');
+        var shippingRadio = methodToggle.querySelector('input[value="shipping"]');
+        if (pickupRadio) pickupRadio.checked = currentMethod === "pickup";
+        if (localRadio) localRadio.checked = currentMethod === "local_delivery";
+        if (shippingRadio) shippingRadio.checked = currentMethod === "shipping";
+        methodToggle.querySelectorAll(".delivery-pdp-picker__method-card").forEach(function(card) {
+          var method = card.getAttribute("data-method");
+          var isActive = method === currentMethod;
+          if (isActive) card.classList.add("is-active");
+          else card.classList.remove("is-active");
+          if (methodStyle && methodStyle.card) {
+            card.style.background = isActive && methodStyle.selectedCard && methodStyle.selectedCard.background
+              ? methodStyle.selectedCard.background
+              : (methodStyle.card.background || card.style.background);
+            card.style.borderColor = isActive && methodStyle.selectedCard && methodStyle.selectedCard.borderColor
+              ? methodStyle.selectedCard.borderColor
+              : (methodStyle.card.borderColor || card.style.borderColor);
+          }
+          if (methodStyle && methodStyle.card && methodStyle.card.textColor) {
+            var label = card.querySelector(".delivery-pdp-picker__method-label");
+            if (label) {
+              label.style.color = isActive && methodStyle.selectedCard && methodStyle.selectedCard.textColor
+                ? methodStyle.selectedCard.textColor
+                : methodStyle.card.textColor;
+            }
+          }
+        });
+      }
+      var badgeTextEl = badgeEl && badgeEl.querySelector(".delivery-pdp-picker__badge-text");
+      if (currentMethod === "pickup") {
+        if (badgeTextEl) badgeTextEl.textContent = methodOptions.pickup && methodOptions.pickup.label ? methodOptions.pickup.label : "Pickup";
+        if (pickupDetails) pickupDetails.style.display = "block";
+        if (dateLabel) dateLabel.textContent = "Pickup date";
+        if (timeLabel) timeLabel.textContent = "Pickup time";
+        if (pickupSlotSelect) {
+          pickupSlotSelect.style.display = "block";
+          timeInput.style.display = "none";
+          timeInput.value = pickupSlotSelect.value || "";
+          renderPickupSlots();
+        }
+        var pickupMin = new Date(today);
+        pickupMin.setDate(pickupMin.getDate() + Math.ceil(pickupLeadHours / 24));
+        minDate = pickupMin;
+        dateInput.min = formatDateStr(pickupMin);
+        if (restrictionBlock) restrictionBlock.style.display = "none";
+        dateInput.disabled = false;
+        timeInput.disabled = false;
+        groupDate.style.display = "block";
+        groupTime.style.display = "block";
+      } else if (currentMethod === "local_delivery") {
+        if (badgeTextEl) badgeTextEl.textContent = methodOptions.local_delivery && methodOptions.local_delivery.label ? methodOptions.local_delivery.label : "Local delivery";
+        if (pickupDetails) pickupDetails.style.display = "none";
+        if (dateLabel) dateLabel.textContent = "Local delivery date";
+        if (timeLabel) timeLabel.textContent = "Local delivery time";
+        if (pickupSlotSelect) {
+          pickupSlotSelect.style.display = "none";
+          timeInput.style.display = "block";
+        }
+        var localMin = new Date(today);
+        localMin.setDate(localMin.getDate() + localLeadDays);
+        minDate = localMin;
+        dateInput.min = formatDateStr(localMin);
+        if (restrictionBlock) {
+          restrictionBlock.style.display =
+            localDeliverySettings.restrictions && localDeliverySettings.restrictions.mode !== "none"
+              ? "block"
+              : "none";
+        }
+        localCheckPassed = restrictionBlock && restrictionBlock.style.display === "none";
+        dateInput.disabled = restrictionBlock && restrictionBlock.style.display === "block";
+        timeInput.disabled = restrictionBlock && restrictionBlock.style.display === "block";
+        if (restrictionBlock && restrictionBlock.style.display === "block") {
+          groupDate.style.display = "none";
+          groupTime.style.display = "none";
+        } else {
+          groupDate.style.display = "block";
+          groupTime.style.display = "block";
+        }
+      } else {
+        if (badgeTextEl) badgeTextEl.textContent = methodOptions.shipping && methodOptions.shipping.label ? methodOptions.shipping.label : "Shipping";
+        if (pickupDetails) pickupDetails.style.display = "none";
+        if (dateLabel) dateLabel.textContent = "Shipping date";
+        if (timeLabel) timeLabel.textContent = "Shipping time";
+        if (pickupSlotSelect) {
+          pickupSlotSelect.style.display = "none";
+          timeInput.style.display = "block";
+        }
+        var deliveryMin = new Date(today);
+        deliveryMin.setDate(deliveryMin.getDate() + shippingLeadDays);
+        minDate = deliveryMin;
+        dateInput.min = formatDateStr(deliveryMin);
+        if (restrictionBlock) restrictionBlock.style.display = "none";
+        dateInput.disabled = false;
+        timeInput.disabled = false;
+        groupDate.style.display = "block";
+        groupTime.style.display = "block";
+      }
+    }
+
+    function normalizeList(text) {
+      return String(text || "")
+        .split(",")
+        .map((v) => v.trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    function getPickupBlackouts() {
+      var selectedLocation = pickupLocations && pickupLocations[selectedPickupIndex] ? pickupLocations[selectedPickupIndex] : null;
+      var raw = selectedLocation && selectedLocation.blackoutDates ? selectedLocation.blackoutDates : "";
+      return normalizeList(raw);
+    }
+
+    function syncRestrictionLabels() {
+      var restrictions = localDeliverySettings.restrictions || { mode: "none" };
+      var mode = restrictions.mode || "none";
+      var label = "postal code";
+      var type = "Postal code";
+      if (mode === "zip_postal") {
+        label = "zip or postal code";
+        type = "Postal code";
+      } else if (mode === "radius") {
+        label = "distance";
+        type = "Miles";
+      } else if (mode === "state_city") {
+        label = "state or city";
+        type = "State/City";
+      } else if (mode === "country") {
+        label = "country";
+        type = "Country";
+      }
+      if (restrictionLabelEl) restrictionLabelEl.textContent = label;
+      if (restrictionTypeEl) restrictionTypeEl.textContent = type;
+      if (restrictionInput) restrictionInput.placeholder = type;
+    }
+
+    function validateRestrictionInput() {
+      var restrictions = localDeliverySettings.restrictions || { mode: "none" };
+      var mode = restrictions.mode || "none";
+      var value = (restrictionInput && restrictionInput.value ? restrictionInput.value : "").trim().toLowerCase();
+      if (mode === "none") return { ok: true, message: "" };
+      if (!value) return { ok: false, message: "Please enter a value to check." };
+
+      if (mode === "zip_postal") {
+        var list = normalizeList(restrictions.zipPostal);
+        var zipOk = list.length ? list.includes(value) : false;
+        return {
+          ok: zipOk,
+          message: list.length
+            ? (zipOk ? "We deliver to this postal code." : "We do not deliver to this postal code.")
+            : "No postal codes configured.",
+        };
+      }
+
+      if (mode === "state_city") {
+        var scList = normalizeList(restrictions.stateCity);
+        var scOk = scList.length ? scList.includes(value) : false;
+        return {
+          ok: scOk,
+          message: scList.length
+            ? (scOk ? "We deliver to this area." : "We do not deliver to this area.")
+            : "No states/cities configured.",
+        };
+      }
+
+      if (mode === "country") {
+        var cList = normalizeList(restrictions.country);
+        var cOk = cList.length ? cList.includes(value) : false;
+        return {
+          ok: cOk,
+          message: cList.length
+            ? (cOk ? "We deliver to this country." : "We do not deliver to this country.")
+            : "No countries configured.",
+        };
+      }
+
+      if (mode === "radius") {
+        var max = parseFloat(String(restrictions.maxRadius || "").replace(/[^0-9.]/g, ""));
+        var inputVal = parseFloat(String(value).replace(/[^0-9.]/g, ""));
+        if (isNaN(max)) return { ok: false, message: "No radius configured." };
+        if (isNaN(inputVal)) return { ok: false, message: "Enter a valid distance." };
+        return {
+          ok: inputVal <= max,
+          message: inputVal <= max ? "We deliver to your location." : "Outside delivery radius.",
+        };
+      }
+
+      return { ok: false, message: "Invalid restriction mode." };
+    }
+
+    function getPickupDayKey(date) {
+      var keys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+      return keys[date.getDay()];
+    }
+
+    function parseTimeToMinutes(timeStr) {
+      var parts = (timeStr || "").split(":");
+      if (parts.length < 2) return null;
+      return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    }
+
+    function minutesToTimeStr(minutes) {
+      var h = Math.floor(minutes / 60);
+      var m = minutes % 60;
+      return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+    }
+
+    function buildPickupSlots(openStr, closeStr, stepMinutes) {
+      var openMin = parseTimeToMinutes(openStr);
+      var closeMin = parseTimeToMinutes(closeStr);
+      if (openMin === null || closeMin === null || closeMin <= openMin) return [];
+      var slots = [];
+      for (var t = openMin; t <= closeMin; t += stepMinutes) {
+        slots.push(minutesToTimeStr(t));
+      }
+      return slots;
+    }
+
+    function runValidation() {
+      var dateStr = dateInput.value;
+      dateInput.setCustomValidity("");
+      timeInput.setCustomValidity("");
+
+      if (!dateStr) {
+        message.textContent = "";
+        message.className = "delivery-pdp-picker__message";
+        return true;
+      }
+
+      var selected = new Date(dateStr + "T00:00:00");
+      var selectedStr = formatDateStr(selected);
+
+      if (selected < minDate) {
+        var err = "This date is before the allowed lead time.";
+        dateInput.setCustomValidity(err);
+        dateInput.reportValidity();
+        message.textContent = err;
+        message.className = "delivery-pdp-picker__message error";
+        return false;
+      }
+      if (currentMethod === "pickup" && pickupEnabled) {
+        var dayKey = getPickupDayKey(selected);
+        var selectedLocation = pickupLocations && pickupLocations[selectedPickupIndex] ? pickupLocations[selectedPickupIndex] : null;
+        var locationHours = selectedLocation && selectedLocation.hours ? selectedLocation.hours : pickupSettings.hours;
+        var pickupDay = locationHours && locationHours[dayKey];
+        if (!pickupDay || pickupDay.enabled === false) {
+          var err = "Pickup is not available on this day.";
+          dateInput.setCustomValidity(err);
+          dateInput.reportValidity();
+          message.textContent = err;
+          message.className = "delivery-pdp-picker__message error";
+          return false;
+        }
+        var pickupBlackouts = getPickupBlackouts();
+        if (pickupBlackouts.indexOf(selectedStr.toLowerCase()) !== -1) {
+          var err2 = "Pickup is not available on this date.";
+          dateInput.setCustomValidity(err2);
+          dateInput.reportValidity();
+          message.textContent = err2;
+          message.className = "delivery-pdp-picker__message error";
+          return false;
+        }
+      } else if (currentMethod === "local_delivery" && restrictionBlock && restrictionBlock.style.display === "block" && !localCheckPassed) {
+        var err = "Please verify your address first.";
+        dateInput.setCustomValidity(err);
+        dateInput.reportValidity();
+        message.textContent = err;
+        message.className = "delivery-pdp-picker__message error";
+        return false;
+      } else {
+        if (!isWorkingDay(selected)) {
+          var err = "This date is not available for delivery.";
+          dateInput.setCustomValidity(err);
+          dateInput.reportValidity();
+          message.textContent = err;
+          message.className = "delivery-pdp-picker__message error";
+          return false;
+        }
+        if (isBlackout(selectedStr)) {
+          var err = "This date is blocked for delivery.";
+          dateInput.setCustomValidity(err);
+          dateInput.reportValidity();
+          message.textContent = err;
+          message.className = "delivery-pdp-picker__message error";
+          return false;
+        }
+      }
+
+      var timeStr = timeInput.value;
+      if (timeStr && currentMethod === "shipping" && selectedStr === formatDateStr(today)) {
+        var hour = parseInt(timeStr.split(":")[0], 10);
+        if (!isNaN(hour) && hour >= cutoffHour) {
+          var err = "Selected time is past the same-day cutoff hour.";
+          timeInput.setCustomValidity(err);
+          timeInput.reportValidity();
+          message.textContent = err;
+          message.className = "delivery-pdp-picker__message error";
+          return false;
+        }
+      }
+
+      message.textContent = "";
+      message.className = "delivery-pdp-picker__message";
+      return true;
+    }
+
+    async function maybeSave() {
+      var dateStr = dateInput.value;
+      var timeStr = timeInput.value;
+      if (!dateStr || !timeStr) return;
+      if (!runValidation()) return;
+
+      try {
+        var attrs = {
+          "Delivery Date": dateStr,
+          "Delivery Time": timeStr,
+          "Fulfillment Method":
+            currentMethod === "pickup"
+              ? "Pickup"
+              : currentMethod === "local_delivery"
+              ? "Local delivery"
+              : "Shipping",
+        };
+        if (currentMethod === "pickup") {
+          var loc = pickupLocations && pickupLocations[selectedPickupIndex]
+            ? pickupLocations[selectedPickupIndex]
+            : { name: pickupSettings.locationName || "", address: pickupSettings.address || "" };
+          attrs["Pickup Location"] = loc.name || "";
+          attrs["Pickup Address"] = loc.address || "";
+        }
+        var resp = await fetch("/cart/update.js", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            attributes: attrs,
+          }),
+        });
+        if (resp.ok) {
+          message.textContent = currentMethod === "pickup" ? "Pickup saved!" : "Delivery saved!";
+          message.className = "delivery-pdp-picker__message success";
+          // Broadcast to other pickers (cart drawer, cart page)
+          window.dispatchEvent(new CustomEvent("delivery-picker:sync", {
+            detail: { date: dateStr, time: timeStr, method: currentMethod }
+          }));
+          setTimeout(function () {
+            message.textContent = "";
+            message.className = "delivery-pdp-picker__message";
+          }, 2500);
+        } else {
+          message.textContent = "Error saving delivery details.";
+          message.className = "delivery-pdp-picker__message error";
+        }
+      } catch (err) {
+        message.textContent = "Error: " + (err && err.message ? err.message : "Unknown");
+        message.className = "delivery-pdp-picker__message error";
+      }
+    }
+
+    // Pre-fill from existing cart attributes
+    function prefillFromCart() {
+      fetch("/cart.js", { headers: { Accept: "application/json" } })
+        .then(function(r) { return r.json(); })
+        .then(function(cart) {
+          var attrs = cart.attributes || {};
+          if (attrs["Fulfillment Method"] === "Pickup" && pickupEnabled) {
+            currentMethod = "pickup";
+            updateMethodUI();
+          } else if (attrs["Fulfillment Method"] === "Local delivery" && localDeliveryEnabled) {
+            currentMethod = "local_delivery";
+            updateMethodUI();
+          } else if (attrs["Fulfillment Method"] === "Shipping") {
+            currentMethod = "shipping";
+            updateMethodUI();
+          }
+          if (attrs["Delivery Date"] && !dateInput.value) {
+            dateInput.value = attrs["Delivery Date"];
+          }
+          if (attrs["Delivery Time"] && !timeInput.value) {
+            timeInput.value = attrs["Delivery Time"];
+          }
+          if (pickupSlotSelect && timeInput.value) {
+            pickupSlotSelect.value = timeInput.value;
+          }
+          if (DEBUG && (attrs["Delivery Date"] || attrs["Delivery Time"])) {
+            console.debug("[DeliveryPicker] PDP pre-filled from cart:", attrs["Delivery Date"], attrs["Delivery Time"]);
+          }
+        })
+        .catch(function() {});
+    }
+    prefillFromCart();
+
+    // Listen for sync from other pickers
+    window.addEventListener("delivery-picker:sync", function(e) {
+      var d = e.detail || {};
+      if (d.method) {
+        if (d.method === "pickup" && pickupEnabled) currentMethod = "pickup";
+        else if (d.method === "local_delivery" && localDeliveryEnabled) currentMethod = "local_delivery";
+        else if (d.method === "shipping") currentMethod = "shipping";
+        updateMethodUI();
+      }
+      if (d.date && dateInput.value !== d.date) dateInput.value = d.date;
+      if (d.time && timeInput.value !== d.time) timeInput.value = d.time;
+      if (pickupSlotSelect && timeInput.value) pickupSlotSelect.value = timeInput.value;
+    });
+
+    function clearDeliveryAttributes() {
+      fetch("/cart/update.js", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          attributes: {
+            "Delivery Date": "",
+            "Delivery Time": "",
+            "Fulfillment Method": "",
+            "Pickup Location": "",
+          },
+        }),
+      }).catch(function () {});
+      window.dispatchEvent(new CustomEvent("delivery-picker:sync", {
+        detail: { date: "", time: "", method: currentMethod }
+      }));
+    }
+
+    dateInput.addEventListener("change", function () {
+      if (!dateInput.value) {
+        if (pickupSlotSelect) pickupSlotSelect.value = "";
+        timeInput.value = "";
+        clearDeliveryAttributes();
+      }
+      if (currentMethod === "pickup") renderPickupSlots();
+      runValidation();
+      maybeSave();
+    });
+    timeInput.addEventListener("change", function () {
+      if (!timeInput.value) {
+        clearDeliveryAttributes();
+      }
+      runValidation();
+      maybeSave();
+    });
+    if (pickupSlotSelect) {
+      pickupSlotSelect.addEventListener("change", function () {
+        timeInput.value = pickupSlotSelect.value || "";
+        runValidation();
+        maybeSave();
+      });
+    }
+    if (methodToggle) {
+      methodToggle.addEventListener("change", function (e) {
+        var target = e.target;
+        if (target && target.name === "delivery-method-pdp") {
+          if (target.value === "pickup") currentMethod = "pickup";
+          else if (target.value === "local_delivery") currentMethod = "local_delivery";
+          else currentMethod = "shipping";
+          updateMethodUI();
+          runValidation();
+        }
+      });
+      updateMethodUI();
+      syncRestrictionLabels();
+    }
+
+    if (restrictionBtn) {
+      restrictionBtn.addEventListener("click", function () {
+        var result = validateRestrictionInput();
+        localCheckPassed = result.ok;
+        if (restrictionMsg) {
+          restrictionMsg.textContent = result.message;
+          restrictionMsg.className =
+            "delivery-pdp-picker__restriction-message" + (result.ok ? " success" : " error");
+        }
+        if (result.ok) {
+          dateInput.disabled = false;
+          timeInput.disabled = false;
+          groupDate.style.display = "block";
+          groupTime.style.display = "block";
+        }
+      });
+    }
+
+    if (restrictionInput) {
+      restrictionInput.addEventListener("input", function () {
+        localCheckPassed = false;
+        if (restrictionMsg) {
+          restrictionMsg.textContent = "";
+          restrictionMsg.className = "delivery-pdp-picker__restriction-message";
+        }
+        dateInput.value = "";
+        timeInput.value = "";
+        if (pickupSlotSelect) pickupSlotSelect.value = "";
+        dateInput.disabled = true;
+        timeInput.disabled = true;
+        groupDate.style.display = "none";
+        groupTime.style.display = "none";
+        fetch("/cart/update.js", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ attributes: { "Delivery Date": "", "Delivery Time": "" } }),
+        }).catch(function () {});
+      });
+    }
+
+    // Inject custom CSS if present
+    if (widgetDisplay && widgetDisplay.customCSS) {
+      var cssId = "delivery-picker-custom-css-pdp";
+      var existingStyle = document.getElementById(cssId);
+      if (existingStyle) existingStyle.remove();
+      
+      var style = document.createElement("style");
+      style.id = cssId;
+      style.textContent = widgetDisplay.customCSS;
+      document.head.appendChild(style);
+      if (DEBUG) console.debug("[DeliveryPicker] PDP custom CSS injected");
+    }
+
+    if (DEBUG) console.debug("[DeliveryPicker] PDP block initialized");
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+<style>
+  .delivery-pdp-picker {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 1rem 0;
+  }
+
+  .delivery-pdp-picker__title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    margin: 0 0 1rem 0;
+    color: #000;
+    line-height: 1.3;
+  }
+
+  .delivery-pdp-picker__badge {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px solid #d0d0d0;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    width: 6rem;
+    text-align: center;
+  }
+
+  .delivery-pdp-picker--single .delivery-pdp-picker__badge {
+    display: none;
+  }
+
+  .delivery-pdp-picker--single .delivery-pdp-picker__method-toggle {
+    display: none;
+  }
+
+  .delivery-pdp-picker__single-card {
+    display: grid;
+    place-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0.75rem;
+    border: 2px solid #0b0f17;
+    border-radius: 0.75rem;
+    background: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0b0f17;
+    margin-bottom: 0.75rem;
+  }
+
+  .delivery-pdp-picker__single-icon {
+    color: #0b0f17;
+  }
+
+  .delivery-pdp-picker__single-label {
+    font-size: 1rem;
+  }
+
+  .delivery-pdp-picker__restriction {
+    margin: 0.25rem 0 1rem 0;
+  }
+
+  .delivery-pdp-picker__restriction-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #111827;
+    margin-bottom: 0.5rem;
+  }
+
+  .delivery-pdp-picker__restriction-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .delivery-pdp-picker__restriction-input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 2px solid #111827;
+    border-radius: 0.25rem;
+    font-size: 1rem;
+  }
+
+  .delivery-pdp-picker__restriction-type {
+    padding: 0.75rem 1rem;
+    border: 2px solid #e5e7eb;
+    border-radius: 0.25rem;
+    font-size: 1rem;
+    color: #111827;
+    background: #fff;
+    min-width: 140px;
+    text-align: center;
+  }
+
+  .delivery-pdp-picker__restriction-btn {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 2px solid #111827;
+    border-radius: 0.25rem;
+    background: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .delivery-pdp-picker__restriction-message {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: #111827;
+  }
+
+  .delivery-pdp-picker__restriction-message.error {
+    color: #b91c1c;
+  }
+
+  .delivery-pdp-picker__restriction-message.success {
+    color: #047857;
+  }
+
+  .delivery-pdp-picker__badge-icon {
+    color: #000;
+  }
+
+  .delivery-pdp-picker__badge-text {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #000;
+  }
+
+  .delivery-pdp-picker__method-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin: 0.5rem 0 0.75rem 0;
+  }
+
+  .delivery-pdp-picker__method-toggle--triple {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .delivery-pdp-picker__method-card {
+    display: grid;
+    place-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0.75rem;
+    border: 2px solid #c9cfd8;
+    border-radius: 0.75rem;
+    background: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0b0f17;
+    cursor: pointer;
+  }
+
+  .delivery-pdp-picker__method-card input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .delivery-pdp-picker__method-card.is-active {
+    border-color: #0b0f17;
+    box-shadow: 0 0 0 1px #0b0f17;
+  }
+
+  .delivery-pdp-picker__method-icon {
+    color: #0b0f17;
+  }
+
+  .delivery-pdp-picker__method-label {
+    font-size: 1rem;
+  }
+
+  .delivery-pdp-picker__pickup-details {
+    margin: 0.25rem 0 0.75rem 0;
+  }
+
+  .delivery-pdp-picker__pickup-helper {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 0.5rem;
+  }
+
+  .delivery-pdp-picker__pickup-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.75rem;
+    border: 2px solid #0b0f17;
+    border-radius: 0.75rem;
+    background: #fff;
+  }
+
+  .delivery-pdp-picker__pickup-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .delivery-pdp-picker__pickup-card {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .delivery-pdp-picker__pickup-card.is-selected {
+    border-color: #0b0f17;
+    box-shadow: 0 0 0 1px #0b0f17;
+  }
+
+  .delivery-pdp-picker__pickup-check {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    border: 2px solid #0b0f17;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+  }
+
+  .delivery-pdp-picker__pickup-title {
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+
+  .delivery-pdp-picker__pickup-address {
+    font-size: 0.9rem;
+    color: #111827;
+  }
+
+  .delivery-pdp-picker__pickup-instructions {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: #555;
+  }
+
+  .delivery-pdp-picker__method-toggle {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .delivery-pdp-picker__method-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d0d0d0;
+    border-radius: 0.5rem;
+    background: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #000;
+    cursor: pointer;
+  }
+
+  .delivery-pdp-picker__method-option input {
+    margin: 0;
+  }
+
+  .delivery-pdp-picker__pickup-details {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.5rem;
+    background: #fafafa;
+  }
+
+  .delivery-pdp-picker__pickup-title {
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+
+  .delivery-pdp-picker__pickup-address {
+    font-size: 0.875rem;
+    color: #333;
+  }
+
+  .delivery-pdp-picker__pickup-instructions {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: #555;
+  }
+
+  .delivery-pdp-picker__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .delivery-pdp-picker__group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .delivery-pdp-picker__label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #000;
+    margin: 0;
+  }
+
+  .delivery-pdp-picker__input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .delivery-pdp-picker__input-icon {
+    position: absolute;
+    left: 0.75rem;
+    color: #666;
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+
+  .delivery-pdp-picker__input {
+    width: 100%;
+    padding: 0.75rem 0.75rem 0.75rem 2.25rem;
+    border: 1px solid #d0d0d0;
+    border-radius: 0.375rem;
+    font-size: 0.9375rem;
+    color: #999;
+    box-sizing: border-box;
+    font-family: inherit;
+    background: #fff;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .delivery-pdp-picker__input--select {
+    padding-right: 2rem;
+  }
+
+  .delivery-pdp-picker__input:focus {
+    outline: none;
+    border-color: {{ accent }};
+    box-shadow: 0 0 0 2px rgba(0, 128, 96, 0.1);
+    color: #000;
+  }
+
+  .delivery-pdp-picker__input:valid {
+    color: #000;
+  }
+
+  .delivery-pdp-picker__message {
+    display: none;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+  }
+
+  .delivery-pdp-picker__message.success {
+    display: block;
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+  }
+
+  .delivery-pdp-picker__message.error {
+    display: block;
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Delivery Date Picker",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "label_text",
+      "label": "Heading",
+      "default": "Pick a delivery date that works best for you"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent Color",
+      "default": "#008060"
+    }
+  ]
+}
+{% endschema %}
